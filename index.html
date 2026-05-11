@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopManager</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Alpine.js for Interactions -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+        /* Custom Theme Colors to match screenshot */
+        :root {
+            --brand-dark: #1f2937;
+            /* Dark sidebar */
+            --brand-orange: #b45309;
+            /* Button/Active color */
+        }
+
+        .bg-brand {
+            background-color: var(--brand-orange);
+            color: white;
+        }
+
+        .hover-brand:hover {
+            background-color: #92400e;
+        }
+
+        .text-brand {
+            color: var(--brand-orange);
+        }
+
+        [x-cloak] {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50 h-screen flex overflow-hidden" x-data="shopApp()">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-brand-dark text-white flex flex-col transition-all duration-300 hidden md:flex">
+        <div class="p-6 border-b border-gray-700">
+            <h1 class="text-2xl font-bold tracking-wider">ShopManager</h1>
+            <p class="text-xs text-gray-400 uppercase tracking-wide mt-1">Inventory & Billing</p>
+        </div>
+
+        <nav class="flex-1 py-6 space-y-2">
+            <button @click="currentTab = 'dashboard'" :class="{'bg-brand-orange': currentTab === 'dashboard'}"
+                class="w-full text-left px-6 py-3 hover:bg-gray-800 flex items-center gap-3 transition-colors">
+                <i class="fa-solid fa-chart-pie w-5"></i> Dashboard
+            </button>
+
+            <button @click="currentTab = 'inventory'" :class="{'bg-brand-orange': currentTab === 'inventory'}"
+                class="w-full text-left px-6 py-3 hover:bg-gray-800 flex items-center gap-3 transition-colors">
+                <i class="fa-solid fa-box w-5"></i> Inventory
+            </button>
+
+            <button @click="currentTab = 'bills'" :class="{'bg-brand-orange': currentTab === 'bills'}"
+                class="w-full text-left px-6 py-3 hover:bg-gray-800 flex items-center gap-3 transition-colors">
+                <i class="fa-solid fa-file-invoice w-5"></i> Bills
+            </button>
+
+            <button @click="currentTab = 'customers'" :class="{'bg-brand-orange': currentTab === 'customers'}"
+                class="w-full text-left px-6 py-3 hover:bg-gray-800 flex items-center gap-3 transition-colors">
+                <i class="fa-solid fa-users w-5"></i> Customers
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-gray-700 text-xs text-gray-500 text-center">
+            v1.0 • Local Storage
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 flex flex-col h-full relative">
+
+        <!-- HEADER -->
+        <header class="bg-white shadow-sm p-4 flex justify-between items-center md:hidden">
+            <span class="font-bold text-lg">ShopManager</span>
+            <button class="text-gray-600"><i class="fa-solid fa-bars"></i></button>
+        </header>
+
+        <!-- DYNAMIC CONTENT -->
+        <div class="flex-1 overflow-auto p-6 md:p-10">
+
+            <!-- INVENTORY TAB -->
+            <div x-show="currentTab === 'inventory'" x-transition.opacity>
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-serif text-gray-800">Inventory</h2>
+                    <button @click="openModal('addProduct')"
+                        class="bg-brand hover-brand px-4 py-2 rounded shadow text-sm font-semibold">
+                        + Add Product
+                    </button>
+                </div>
+
+                <!-- Filters -->
+                <div class="flex gap-4 mb-6">
+                    <input type="text" placeholder="Search products..."
+                        class="px-4 py-2 border rounded-lg w-64 text-sm focus:outline-none focus:border-brand-orange">
+                    <select class="px-4 py-2 border rounded-lg text-sm bg-white">
+                        <option>All categories</option>
+                    </select>
+                    <select class="px-4 py-2 border rounded-lg text-sm bg-white">
+                        <option>All stock</option>
+                    </select>
+                </div>
+
+                <!-- Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-gray-50 text-gray-500 text-xs uppercase font-medium">
+                            <tr>
+                                <th class="p-4">Product Name</th>
+                                <th class="p-4">Category</th>
+                                <th class="p-4">Unit</th>
+                                <th class="p-4">Cost Price</th>
+                                <th class="p-4">Sell Price</th>
+                                <th class="p-4">Stock</th>
+                                <th class="p-4">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm text-gray-700">
+                            <template x-for="product in products" :key="product.id">
+                                <tr class="hover:bg-gray-50">
+                                    <td class="p-4 font-medium" x-text="product.name"></td>
+                                    <td class="p-4 text-gray-500" x-text="product.category"></td>
+                                    <td class="p-4" x-text="product.unit"></td>
+                                    <td class="p-4" x-text="'₹' + product.cost"></td>
+                                    <td class="p-4 font-semibold" x-text="'₹' + product.sell"></td>
+                                    <td class="p-4" :class="{'text-red-500': product.stock < product.alert}">
+                                        <span x-text="product.stock"></span>
+                                        <template x-if="product.stock < product.alert">
+                                            <span class="text-xs">(Low)</span>
+                                        </template>
+                                    </td>
+                                    <td class="p-4">
+                                        <button class="text-blue-500 hover:text-blue-700 mr-2">Edit</button>
+                                        <button @click="deleteProduct(product.id)"
+                                            class="text-red-500 hover:text-red-700">Delete</button>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="products.length === 0">
+                                <td colspan="7" class="p-8 text-center text-gray-400 italic">No products found.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- CUSTOMERS TAB -->
+            <div x-show="currentTab === 'customers'" x-transition.opacity x-cloak>
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-serif text-gray-800">Customers</h2>
+                    <button @click="openModal('addCustomer')"
+                        class="bg-brand hover-brand px-4 py-2 rounded shadow text-sm font-semibold">
+                        + Add Customer
+                    </button>
+                </div>
+                <!-- Filters -->
+                <div class="mb-6">
+                    <input type="text" placeholder="Search customers..."
+                        class="px-4 py-2 border rounded-lg w-64 text-sm">
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 text-gray-500 text-xs uppercase font-medium">
+                            <tr>
+                                <th class="p-4">Name</th>
+                                <th class="p-4">Phone</th>
+                                <th class="p-4">Address</th>
+                                <th class="p-4">Due Amount</th>
+                                <th class="p-4">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm">
+                            <template x-for="customer in customers" :key="customer.id">
+                                <tr>
+                                    <td class="p-4 font-medium" x-text="customer.name"></td>
+                                    <td class="p-4" x-text="customer.phone"></td>
+                                    <td class="p-4 text-gray-500 truncate max-w-xs" x-text="customer.address"></td>
+                                    <td class="p-4 font-semibold text-red-600" x-text="'₹' + customer.due"></td>
+                                    <td class="p-4 text-blue-500 cursor-pointer">View Details</td>
+                                </tr>
+                            </template>
+                            <tr x-show="customers.length === 0">
+                                <td colspan="5" class="p-8 text-center text-gray-400 italic">No customers found.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- BILLS TAB -->
+            <div x-show="currentTab === 'bills'" x-transition.opacity x-cloak>
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-serif text-gray-800">Bills</h2>
+                    <button @click="openModal('newBill')"
+                        class="bg-brand hover-brand px-4 py-2 rounded shadow text-sm font-semibold">
+                        + New Bill
+                    </button>
+                </div>
+
+                <div class="flex gap-2 mb-6">
+                    <button class="px-4 py-1 bg-black text-white rounded-full text-xs">All</button>
+                    <button
+                        class="px-4 py-1 bg-gray-100 text-gray-600 rounded-full text-xs hover:bg-gray-200">Unpaid</button>
+                    <button
+                        class="px-4 py-1 bg-gray-100 text-gray-600 rounded-full text-xs hover:bg-gray-200">Paid</button>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 text-gray-500 text-xs uppercase font-medium">
+                            <tr>
+                                <th class="p-4">Bill #</th>
+                                <th class="p-4">Customer</th>
+                                <th class="p-4">Date</th>
+                                <th class="p-4">Items</th>
+                                <th class="p-4">Total</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4">Due</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm">
+                            <template x-for="bill in bills" :key="bill.id">
+                                <tr>
+                                    <td class="p-4">#<span x-text="bill.id"></span></td>
+                                    <td class="p-4 font-medium" x-text="bill.customerName"></td>
+                                    <td class="p-4 text-gray-500" x-text="bill.date"></td>
+                                    <td class="p-4 text-gray-500" x-text="bill.itemsCount + ' Items'"></td>
+                                    <td class="p-4 font-semibold" x-text="'₹' + bill.total"></td>
+                                    <td class="p-4">
+                                        <span
+                                            :class="bill.paid > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
+                                            class="px-2 py-1 rounded text-xs font-bold">
+                                            <span x-text="bill.paid >= bill.total ? 'PAID' : 'UNPAID'"></span>
+                                        </span>
+                                    </td>
+                                    <td class="p-4 font-bold text-red-600" x-text="'₹' + (bill.total - bill.paid)"></td>
+                                </tr>
+                            </template>
+                            <tr x-show="bills.length === 0">
+                                <td colspan="7" class="p-8 text-center text-gray-400 italic">No bills found.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL: ADD PRODUCT -->
+    <div x-show="activeModal === 'addProduct'"
+        class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center backdrop-blur-sm" x-cloak>
+        <div class="bg-white rounded-lg w-full max-w-2xl p-8 relative animate-fade-in-up">
+            <h2 class="text-2xl font-bold mb-6 text-gray-800">Add Product</h2>
+            <div class="grid grid-cols-2 gap-6">
+                <div class="col-span-2">
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Product Name *</label>
+                    <input type="text" x-model="form.productName"
+                        class="w-full border p-2 rounded focus:border-brand-orange outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Category</label>
+                    <input type="text" x-model="form.category" class="w-full border p-2 rounded outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">HSN/SKU Code</label>
+                    <input type="text" x-model="form.sku" class="w-full border p-2 rounded outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Unit</label>
+                    <select x-model="form.unit" class="w-full border p-2 rounded outline-none">
+                        <option>pcs</option>
+                        <option>kg</option>
+                        <option>l</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Cost Price (₹) *</label>
+                    <input type="number" x-model="form.cost" class="w-full border p-2 rounded outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Selling Price (₹) *</label>
+                    <input type="number" x-model="form.sell" class="w-full border p-2 rounded outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Current Stock</label>
+                    <input type="number" x-model="form.stock" class="w-full border p-2 rounded outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Low Stock Alert</label>
+                    <input type="number" x-model="form.alert" class="w-full border p-2 rounded outline-none">
+                </div>
+            </div>
+            <div class="mt-8 flex justify-end gap-3">
+                <button @click="closeModal()" class="px-4 py-2 border rounded hover:bg-gray-50">Cancel</button>
+                <button @click="saveProduct()"
+                    class="bg-brand hover-brand text-white px-6 py-2 rounded shadow font-bold">Save Product</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: NEW BILL -->
+    <div x-show="activeModal === 'newBill'"
+        class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center backdrop-blur-sm" x-cloak>
+        <div class="bg-white rounded-lg w-full max-w-4xl p-6 relative max-h-[90vh] overflow-y-auto">
+            <h2 class="text-2xl font-bold mb-6 text-gray-800">New Bill</h2>
+
+            <!-- Header Info -->
+            <div class="grid grid-cols-2 gap-6 mb-6">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Customer Name *</label>
+                    <input type="text" x-model="billForm.customer" class="w-full border p-2 rounded outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Phone</label>
+                    <input type="text" x-model="billForm.phone" class="w-full border p-2 rounded outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Bill Date</label>
+                    <input type="date" x-model="billForm.date" class="w-full border p-2 rounded outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Due Date</label>
+                    <input type="date" x-model="billForm.dueDate" class="w-full border p-2 rounded outline-none">
+                </div>
+            </div>
+
+            <!-- Items Area -->
+            <div class="border rounded-lg p-4 mb-6 bg-gray-50">
+                <h4 class="text-sm font-bold text-gray-600 mb-3">BILL ITEMS</h4>
+                <div class="flex gap-2 mb-4">
+                    <select id="prodSelect" class="flex-1 border p-2 rounded">
+                        <option value="">-- Select product --</option>
+                        <template x-for="p in products" :key="p.id">
+                            <option :value="p.id" x-text="p.name + ' ('+p.stock+' '+p.unit+')'"></option>
+                        </template>
+                    </select>
+                    <input type="number" id="prodQty" placeholder="QTY" class="w-24 border p-2 rounded text-center"
+                        value="1">
+                    <input type="number" id="prodPrice" placeholder="PRICE" class="w-32 border p-2 rounded text-right">
+                    <button @click="addItemToBill()" class="bg-gray-200 hover:bg-gray-300 px-3 rounded"><i
+                            class="fa-solid fa-plus"></i></button>
+                </div>
+
+                <!-- Cart Table -->
+                <table class="w-full text-sm mb-4">
+                    <thead class="text-left text-gray-500 border-b">
+                        <tr>
+                            <th class="py-2">Product</th>
+                            <th class="py-2">Qty</th>
+                            <th class="py-2">Price</th>
+                            <th class="py-2 text-right">Total</th>
+                            <th class="py-2"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="(item, index) in billForm.items" :key="index">
+                            <tr>
+                                <td class="py-2" x-text="item.name"></td>
+                                <td class="py-2" x-text="item.qty"></td>
+                                <td class="py-2" x-text="item.price"></td>
+                                <td class="py-2 text-right" x-text="item.qty * item.price"></td>
+                                <td class="py-2 text-red-500 cursor-pointer" @click="removeItemFromBill(index)"><i
+                                        class="fa-solid fa-times"></i></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Totals -->
+            <div class="bg-gray-100 p-4 rounded-lg">
+                <div class="flex justify-between mb-2 text-sm">
+                    <span>Subtotal</span>
+                    <span class="font-bold" x-text="'₹' + calculateSubtotal()"></span>
+                </div>
+                <div class="flex justify-between mb-2 text-sm">
+                    <span>Discount (₹)</span>
+                    <input type="number" x-model="billForm.discount" class="w-20 border p-1 text-right rounded ml-2">
+                </div>
+                <div class="flex justify-between mb-2 text-sm">
+                    <span>Tax / GST (%)</span>
+                    <input type="number" x-model="billForm.tax" class="w-20 border p-1 text-right rounded ml-2">
+                </div>
+                <div class="flex justify-between border-t border-gray-300 pt-2 mt-2 text-lg font-bold">
+                    <span>Grand Total</span>
+                    <span class="text-brand" x-text="'₹' + calculateGrandTotal()"></span>
+                </div>
+                <div class="flex justify-between mt-4">
+                    <div>
+                        <label class="text-xs uppercase text-gray-500">Amount Paid</label>
+                        <input type="number" x-model="billForm.paid" class="border p-2 rounded w-full mt-1">
+                    </div>
+                    <div class="ml-4 pt-6">
+                        <button @click="saveBill()"
+                            class="bg-brand hover-brand text-white px-6 py-2 rounded shadow font-bold">Save
+                            Bill</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="absolute top-4 right-4">
+                <button @click="closeModal()" class="text-gray-500 hover:text-gray-800"><i
+                        class="fa-solid fa-times fa-lg"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- APP LOGIC -->
+    <script>
+        function shopApp() {
+            return {
+                currentTab: 'inventory',
+                activeModal: null,
+
+                // --- DATA STORAGE ---
+                // In a real Vercel app, these would load from an API/Database
+                products: JSON.parse(localStorage.getItem('sm_products')) || [],
+                customers: JSON.parse(localStorage.getItem('sm_customers')) || [],
+                bills: JSON.parse(localStorage.getItem('sm_bills')) || [],
+
+                // --- FORMS ---
+                form: {
+                    productName: '', category: '', sku: '', unit: 'pcs', cost: 0, sell: 0, stock: 0, alert: 5
+                },
+                billForm: {
+                    customer: '', phone: '', date: new Date().toISOString().split('T')[0], dueDate: '', discount: 0, tax: 0, paid: 0, items: []
+                },
+
+                // --- ACTIONS ---
+                openModal(name) {
+                    this.activeModal = name;
+                    // Reset forms based on modal
+                    if (name === 'addProduct') {
+                        this.form = { productName: '', category: '', sku: '', unit: 'pcs', cost: 0, sell: 0, stock: 0, alert: 5 };
+                    }
+                    if (name === 'newBill') {
+                        this.billForm = { customer: '', phone: '', date: new Date().toISOString().split('T')[0], dueDate: '', discount: 0, tax: 0, paid: 0, items: [] };
+                    }
+                },
+
+                closeModal() {
+                    this.activeModal = null;
+                },
+
+                // --- CRUD OPERATIONS ---
+                saveProduct() {
+                    const newProd = {
+                        id: Date.now(),
+                        ...this.form
+                    };
+                    this.products.push(newProd);
+                    localStorage.setItem('sm_products', JSON.stringify(this.products));
+                    this.closeModal();
+                },
+
+                deleteProduct(id) {
+                    if (confirm("Are you sure?")) {
+                        this.products = this.products.filter(p => p.id !== id);
+                        localStorage.setItem('sm_products', JSON.stringify(this.products));
+                    }
+                },
+
+                addItemToBill() {
+                    const select = document.getElementById('prodSelect');
+                    const prodId = parseInt(select.value);
+                    const qty = parseFloat(document.getElementById('prodQty').value);
+                    const price = parseFloat(document.getElementById('prodPrice').value);
+
+                    if (!prodId || qty <= 0 || isNaN(price)) return alert("Please select product and valid details");
+
+                    const product = this.products.find(p => p.id === prodId);
+
+                    this.billForm.items.push({
+                        productId: product.id,
+                        name: product.name,
+                        qty: qty,
+                        price: price
+                    });
+                    // Clear inputs
+                    select.value = "";
+                    document.getElementById('prodQty').value = 1;
+                },
+
+                removeItemFromBill(index) {
+                    this.billForm.items.splice(index, 1);
+                },
+
+                saveBill() {
+                    if (!this.billForm.customer || this.billForm.items.length === 0) return alert("Missing info");
+
+                    const newBill = {
+                        id: Math.floor(Math.random() * 10000),
+                        customerName: this.billForm.customer,
+                        total: this.calculateGrandTotal(),
+                        itemsCount: this.billForm.items.length,
+                        date: this.billForm.date,
+                        paid: parseFloat(this.billForm.paid) || 0
+                    };
+
+                    // Decrease stock logic here...
+
+                    this.bills.unshift(newBill);
+                    localStorage.setItem('sm_bills', JSON.stringify(this.bills));
+                    this.closeModal();
+                },
+
+                // --- CALCULATIONS ---
+                calculateSubtotal() {
+                    return this.billForm.items.reduce((acc, item) => acc + (item.qty * item.price), 0).toFixed(2);
+                },
+
+                calculateGrandTotal() {
+                    let sub = parseFloat(this.calculateSubtotal());
+                    let disc = parseFloat(this.billForm.discount) || 0;
+                    let taxRate = parseFloat(this.billForm.tax) || 0;
+
+                    let afterTax = sub * (1 + (taxRate / 100));
+                    return (afterTax - disc).toFixed(2);
+                }
+            }
+        }
+    </script>
+</body>
+
+</html>
